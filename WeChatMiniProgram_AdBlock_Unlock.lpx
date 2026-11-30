@@ -1,0 +1,38 @@
+#!name = 微信小程序去广告·解锁
+#!desc = 拦截腾讯广告域名 + 清除小程序后端返回里的广告标记，跳过“看广告才能解析/领取”。服务端向微信核实是否真看完广告的奖励无法伪造。
+#!author = Muse（为安徒生制作；部分规则参考墨鱼 Applet.conf）
+#!tag = 去广告
+#!system = ios
+#!date = 2026-11-30
+
+# 用法：Loon 里导入本插件，需已安装并信任 Loon 证书（MITM 才能改响应体）。
+# 原理分三层：
+#  1. [Rule] 把腾讯广告域名的请求直接拦掉，广告加载不出来；
+#  2. [Script] 把小程序后端返回的 JSON 里的广告标记（激励广告/广告位/广告ID）清掉，小程序以为没有广告；
+#  3. [Rewrite] 针对几个具体小程序的广告接口直接返回空。
+# 注意：如果某个小程序拦了广告后直接报错不给解析，说明它是服务端校验或 fail-closed，
+#      这种伪造不了，临时关掉本插件再用。
+
+[Rule]
+# 腾讯广告联盟（已核实：ad.qq.com、gdt.qq.com、e.qq.com 均为腾讯广告域名）
+DOMAIN-SUFFIX,ad.qq.com,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN-SUFFIX,e.qq.com,REJECT
+# 微信广告相关（已核实：wxsnsdy.wxs.qq.com 为微信广告域名）
+DOMAIN-SUFFIX,wxsnsdy.wxs.qq.com,REJECT
+
+[Rewrite]
+# 小程序_便利蜂：横幅广告接口直接返回空
+^https?://api\.blibee\.com/cvsnotify-api/cvs/notify/app/banner/v\d+$ url reject-200
+# 小程序_顺丰速运：信息流广告接口直接返回空
+^https?://ucmp\.sf-express\.com/proxy/operation-platform/info-flow-adver/query$ url reject-200
+# 公众号_图文广告：广告接口返回空字典
+^https?://mp\.weixin\.qq\.com/mp/getappmsgad url reject-dict
+
+[Script]
+# WordPress 类小程序文章接口：把返回 JSON 里的广告标记清掉
+# excitationAd（激励广告）/ Ad / ad / AdId / adid / adunit 全部置空，小程序不再要求看广告
+http-response ^(https?://)?([a-zA-Z0-9]+(-[a-zA-Z0-9]+)*\.)+[a-zA-Z]{2,}(:\d+)?/wp-json/[a-zA-Z0-9_-]+/(mp\/)?v\d/posts script-path = https://raw.githubusercontent.com/ddgksf2013/Scripts/refs/heads/master/applet.js, requires-body = true, tag = 小程序广告标记清除
+
+[MitM]
+hostname = api.blibee.com, ucmp.sf-express.com, www.bbkj.work, wx.wxqqurl.cn, wp3.lobdol.cn, awg.enmonster.com, mp.weixin.qq.com, wx.mygolbs.com, jabi.coding.net, api.bspapp.com, 3dd0be8a-54fe-43ff-a0e7-f670c4f20432.bspapp.com, *.tslt.xyz, g.syshhc.top, c.jxjt888.top, www.laoguikeji.cn, qj.bpojie.com, b.tslt.xyz, m.xgjyouhui.com, www.freeheikeji.cn, xcx.xianbaow.com, *.smkj33.top, *.ddly666.top, hkj178.com, a.jxjt888.top, lysl2020.com, www.i3zh.com, iosoi.cn, jt.jxjt888.top, gjsx.vip, d.syshhc.top, gz.gongzijx.com, tvapp.guilaile.cn, www.benbenfx.xyz, 4thdimension.top, tan.ipnas.ltd
